@@ -1,0 +1,10 @@
+out/
+nimcache/
+retroui/
+/film
+/starter
+/tally
+*.exe
+*.mp4
+*.wav
+still-*.png

@@ -1,0 +1,47 @@
+name: Film
+
+# Both films, the small one and the starter's, drawn and checked on every push that changes them
+# (the run's artifact "films"). A version tag puts them on a release of its own:
+#
+#   git tag v1.1 && git push origin v1.1
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write          # (the release)
+    steps:
+      - uses: actions/checkout@v5
+      - name: The kit, at the version the film was made with
+        uses: actions/checkout@v5
+        with:
+          repository: foxoman/retroui
+          ref: v0.99.58
+          path: retroui
+      - uses: ./retroui/.github/actions/nim
+        with:
+          nim-version: "2.4.4"
+      - name: ffmpeg
+        run: sh retroui/tools/apt.sh ffmpeg
+      - name: The films
+        run: RETROUI=retroui sh make.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: films
+          path: out/*.mp4
+      - name: The release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v3
+        with:
+          files: out/*.mp4
+          generate_release_notes: true
+          fail_on_unmatched_files: true
