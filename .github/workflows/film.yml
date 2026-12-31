@@ -3,7 +3,7 @@ name: Film
 # Both films, the small one and the starter's, drawn and checked on every push that changes them
 # (the run's artifact "films"). A version tag puts them on a release of its own:
 #
-#   git tag v1.1 && git push origin v1.1
+#   git tag v1.2 && git push origin v1.2
 
 on:
   push:
@@ -34,6 +34,10 @@ jobs:
         run: sh retroui/tools/apt.sh ffmpeg
       - name: The films
         run: RETROUI=retroui sh make.sh
+      - name: The same through MCP, as an agent makes it
+        run: |
+          nim c -d:release --hints:off -o:out/filmmcp filmmcp.nim
+          RETROUI=retroui python3 tests/mcp.py
       - uses: actions/upload-artifact@v6
         with:
           name: films

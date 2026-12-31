@@ -1,0 +1,46 @@
+# The film of your app, made by GitHub: copy this file to .github/workflows/film.yml in your
+# repository and put your film's name after FILM. Each push to main draws it (the run's artifact
+# "film"); a version tag puts it on a release: git tag v1.0 && git push origin v1.0
+name: Film
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+env:
+  FILM: myfilm                 # myfilm.nim; out/myfilm.mp4 and out/myfilm-tall.mp4 are made
+
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write          # (the release)
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: foxoman/retroui
+          ref: v0.99.58
+          path: retroui
+      - uses: ./retroui/.github/actions/nim
+        with:
+          nim-version: "2.4.4"
+      - run: sh retroui/tools/apt.sh ffmpeg
+      - run: |
+          mkdir -p out
+          nim c -d:release -d:useMalloc -d:retroNoSystemFont --hints:off --path:retroui/src -o:out/film "$FILM.nim"
+          out/film make "out/$FILM.mp4"
+          out/film make "out/$FILM-tall.mp4" --tall
+      - uses: actions/upload-artifact@v6
+        with:
+          name: film
+          path: out/*.mp4
+      - if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v3
+        with:
+          files: out/*.mp4
+          generate_release_notes: true
+          fail_on_unmatched_files: true

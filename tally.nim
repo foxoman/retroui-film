@@ -12,22 +12,22 @@ import retroui
 type Item* = tuple[name: string; done: bool]
 
 var
-  items*: seq[Item] = @[("Passport", true), ("Charger", false)]
-  item*: string
+  things*: seq[Item] = @[("Passport", true), ("Charger", false)]
+  typed*: string
 
 proc tallyFrame*() =
   ## The whole window, once a frame.
   var n = 0
-  for i in items: n += ord(i.done)
+  for i in things: n += ord(i.done)
   heading "Packing"
-  progress(if items.len > 0: n / items.len else: 0.0, showText = false)
+  progress(if things.len > 0: n / things.len else: 0.0, showText = false)
   row([-1, 0]):
-    edit(item, hint = "Something to bring")
-    if button("&Add", isDefault = true) and item.len > 0:
-      items.add (item, false)
-      item = ""
-  for i in 0 ..< items.len:
-    withId(i): checkbox(items[i].name, items[i].done)
+    edit(typed, hint = "Something to bring")
+    if button("&Add", isDefault = true) and typed.len > 0:
+      things.add (typed, false)
+      typed = ""
+  for i in 0 ..< things.len:
+    withId(i): checkbox(things[i].name, things[i].done)
 
 when isMainModule:
   app "Tally", 360, 420: tallyFrame()

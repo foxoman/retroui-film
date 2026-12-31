@@ -18,6 +18,7 @@ No video editor. **The same studio makes a film for your app**: [how](#a-film-fo
 ## Make it
 
 You need [Nim](https://nim-lang.org) 2.4.4 or newer, a C compiler and ffmpeg. No graphics card, no screen.
+([Each system's commands](docs/guide.md#1-what-you-need); [a phone](docs/termux.md).)
 
 ```sh
 nimble install retroui
@@ -36,6 +37,8 @@ nim c -d:release -d:useMalloc -d:retroNoSystemFont film.nim
 | `studio.nim` | what any film needs: the window in memory, the hand, type that moves, the synthesizer, ffmpeg |
 | `starter.nim` | a film of 21 seconds to start yours from |
 | `tally.nim` | the small app it films |
+| `filmmcp.nim` | the MCP server: an AI agent makes the film |
+| `docs/` | [by hand](docs/guide.md), [with an agent](docs/mcp.md), [in Termux](docs/termux.md) |
 | `shots/` | pictures of whole apps, for the wall in the middle |
 
 ## Change it
@@ -63,12 +66,17 @@ There are 30 frames in a second and 15 in a beat of the music.
 
 ## A film for your own app
 
-For an app made with Retro Nim UI. `starter.nim` is a whole one in 80 lines; copy it and `studio.nim`
-beside your app and change it step by step.
+For an app made with Retro Nim UI, on Linux, macOS, Windows or a phone. There are two ways, and one can
+go on where the other stopped: both end in a small Nim file beside your app.
 
-### 1. Make the app easy to film
+| | By hand | With an AI agent (MCP) |
+|---|---|---|
+| You | write the film, look at frames, change it | say what the film is about, approve, look at the result |
+| You need | Nim, ffmpeg, a text editor | those, and an agent that takes MCP servers: Claude Code, Claude Desktop, an editor's |
+| All of it, step by step | **[docs/guide.md](docs/guide.md)** | **[docs/mcp.md](docs/mcp.md)** |
 
-Put the code of the window in a proc, and start the app only when it is run by itself:
+First, for both: the code of your window in a proc, the app started only when it is run by itself
+([why, and how](docs/guide.md#3-make-the-app-easy-to-film)).
 
 ```nim
 proc myFrame*() =
@@ -79,27 +87,23 @@ when isMainModule:
   app "Tally", 360, 420: myFrame()
 ```
 
-Keep what it shows in variables (`items*`), so the film can fill them with good examples: real
-words, no "test 1", nobody's private data. A film does not wait for the network or a job: give it
-the data. Every control needs its label, as for a screen reader: that is how the hand finds it.
+### By hand
 
-### 2. Decide what it says
+`starter.nim` is a whole film in 80 lines. Copy it and `studio.nim` beside your app, import your app where
+it says `tally`, call its frame where `tallyFrame` is, then change the words, the colors and what the hand
+does:
 
-One idea in each scene, four words or fewer on the screen. This order works:
+```sh
+cp starter.nim ~/myapp/myfilm.nim && cp studio.nim ~/myapp/ && cd ~/myapp
+nim c -d:release -d:useMalloc -d:retroNoSystemFont myfilm.nim
+./myfilm still 200                  # look at a frame, change, build, look again
+./myfilm make film.mp4
+```
 
-| Scene | Beats | Shows |
-|---|---|---|
-| title | 4 to 8 | the name, and what it is for in one line |
-| in use | 16 to 24 | the one thing people will open it for, done from start to end |
-| one more | 8 to 16 | what they do not expect: speed, a phone, the dark look, Arabic |
-| the end | 8 | the name again, and where to get it |
-
-Twenty to forty seconds is enough for an app.
-
-### 3. Film it
+A scene is a proc that draws its frame `f`. The hand finds your controls by their labels:
 
 ```nim
-proc inUse(f: int): Bitmap =                      # its frame f, from 0
+proc inUse(f: int): Bitmap =
   let at = hand(f, 920, 700, [click(40, "Something to bring"), write(52, "Sunglasses"),
                               click(100, "Add")])
   let pic = filmWindow("app", "Tally", 920, 700, lookGlass, GlassLight, 300, proc () = myFrame())
@@ -112,37 +116,30 @@ proc inUse(f: int): Bitmap =                      # its frame f, from 0
 runFilm("Tally", @[scene("use", 20, inUse)])
 ```
 
-| Call | What it does |
-|---|---|
-| `hand(f, w, h, steps)` | uses the app: `click(40, "Add")` presses the control labelled Add at frame 40, `write(52, "...")` types. A name that is not there: it says which are |
-| `filmWindow(key, title, w, h, look, theme, scale, body)` | your app in a window, as a picture. `scale` 200 to 300: it has to be read on a phone |
-| `pass(w, h, look, theme, scale, body, touch = true, em = 16)` | your app with no frame round it: a phone's screen |
-| `sheet(body)` | the film's own page, `W` by `H`: what you draw, and those pictures laid on it |
-| `rise(x, y, words, px, color, f, from, until)` | words that come up at one frame and leave at another |
-| `shape(wide, high)` | one value for the wide film, another for the tall one |
-| `span(f, a, b)` in `inOut`, `outExpo`, `springy` | 0 to 1 from frame `a` to `b`, moving as things move |
-| `play`, `noise`, `thump` | a note, a hiss or a click, a drum; between `startSound` and `endSound` |
-| `runFilm(title, scenes, sound)` | the program: `make`, `still`, `plan`, `sound`, `time`, `--tall` |
+[The guide](docs/guide.md) goes from an empty folder to the film on GitHub: words, the app in a window or on
+a phone, clicks and typing, the tall film, the music, every call, and what to do when something goes wrong.
 
-What makes it look right:
+### With an AI agent
 
-- **Things happen on the beat**: frames that are multiples of 15.
-- **Big type**: 100 to 200 for a headline, never under 36. Look at a still on your phone.
-- **Rest after each action**: a second to see what the click did.
-- **The tall film is not the wide one cut**: words on top, the window under them. Phone apps lay
-  their buttons over the foot, so nothing that must be read goes there.
-- **Say only what is true**, and measure the numbers.
+`filmmcp.nim` is an MCP server. Through it the agent reads your app, writes the film, builds it, looks at its
+frames as pictures, mends them, and makes the MP4:
 
-### 4. Show it
+```sh
+nim c -d:release filmmcp.nim
+claude mcp add film -- "$PWD/filmmcp" ~/myapp        # Claude Code; other agents: docs/mcp.md
+```
 
-- **In a README** GitHub plays a video only when it is uploaded through its own editor: open the
-  README on github.com, press the pencil, drag the small film (10 MB at most on a free plan) into the
-  text, commit. A GIF that links to the film, as on this page, needs no upload: `sh make.sh gif`.
-- **By itself on GitHub**: copy `.github/workflows/film.yml` and `make.sh`, and put your names in.
-  Each push draws the film again; `git tag v1.0 && git push origin v1.0` puts it on a release.
+> Make a 20 second film of the app in this folder with the film tools, wide and tall. Read the guide first.
+> Show adding "Sunglasses" and ticking two things off. Look at frames of every scene before you make it.
 
-An app made with something else can still be in a film, as pictures: `loadPicture("app.png")` and
-`drawBitmap`.
+[docs/mcp.md](docs/mcp.md) has the settings for each agent, a request to start from, each tool, how the agent
+can also try the running app, and what to know about safety.
+
+### On a phone, and by GitHub
+
+- **[docs/termux.md](docs/termux.md)**: make a film in Termux, and put yours on GitHub from there.
+- **[docs/film-for-your-app.yml](docs/film-for-your-app.yml)**: GitHub draws your film on each push and puts it on
+  a release at each version tag. Copy it to `.github/workflows/film.yml`.
 
 ## License
 

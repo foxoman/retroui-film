@@ -65,7 +65,7 @@ proc openStudio(title: string) =
       if dst.y + y in 0 ..< winH:
         copyMem(addr mem[(dst.y + y) * winW + dst.x], addr p[y * w], min(w, winW - dst.x) * 4)
     true
-  startApp(title, W, H)
+  startApp(title & " film", W, H)  # (not the app's own name: its settings and its crash report are its own)
   inputRelays.getTicks = proc (): int = clock
   setBaseTextSize(12)
   accessKeep = true               # (each control's name and place kept: the hand finds them by it)
@@ -462,7 +462,7 @@ proc runFilm*(title: string; scenes: seq[Scene]; sound: proc (): string = nil) =
   of "make":
     if args.len < 2: quit(Usage)
     if findExe("ffmpeg").len == 0:
-      quit("ffmpeg is not installed: it packs the frames (apt install ffmpeg, brew install ffmpeg, winget install ffmpeg)")
+      quit("ffmpeg is not installed: it packs the frames (apt, brew, winget or pkg install ffmpeg)")
     var first = 0
     var last = scenes.high
     if args.len > 2:
