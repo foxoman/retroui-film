@@ -40,7 +40,7 @@ def fails(why, name, **arguments):
 
 
 assert ask("initialize", protocolVersion="2025-06-18", capabilities={})["result"]["serverInfo"]["name"] == "retroui-film"
-assert len(ask("tools/list")["result"]["tools"]) == 7
+assert len(ask("tools/list")["result"]["tools"]) == 9
 assert ask("no/such")["error"]["code"] == -32601
 assert "runFilm" in tool("film_guide")["content"][0]["text"]
 assert tool("film_read")["content"][0]["text"] == "tally.nim"
@@ -70,13 +70,29 @@ assert tool("film_wait")["content"][0]["text"] == "Nothing is being made."
 # the film
 tool("film_write", film="tallyfilm", code=(here / "starter.nim").read_text())
 built = tool("film_build", film="tallyfilm")
-assert not built["isError"] and "390  phone" in built["content"][0]["text"], built
+assert not built["isError"] and "510  phone" in built["content"][0]["text"], built
 for tall in [False, True]:
     seen = tool("film_still", film="tallyfilm", frames=[60, 250], tall=tall)["content"]
     assert [c["type"] for c in seen] == ["text", "image", "image"], seen[0]
     (app / f"out/seen-{tall}.jpg").write_bytes(base64.b64decode(seen[2]["data"]))
+whole = tool("film_still", film="tallyfilm")["content"]
+assert [c["type"] for c in whole] == ["text", "image"], whole[0]
+(app / "out/contact.jpg").write_bytes(base64.b64decode(whole[1]["data"]))
+for tall in [False, True]:
+    looked = tool("film_check", film="tallyfilm", tall=tall)["content"][0]["text"]
+    assert looked == "nothing to mend", looked
 made = tool("film_make", film="tallyfilm", scene="title")
 assert not made["isError"] and (app / "out/tallyfilm-title.mp4").stat().st_size > 20000, made
+
+# a whole app, filmed as it runs, its `app` line and all
+fails("films no running app", "film_record", film="tallyfilm")
+tool("film_write", film="tallytake", code="""from studio import nil
+studio.recording("tally.mp4", 720, 840, 60, [studio.click(20, "Charger")], scale = 200, warm = 0.5)
+include tally
+""")
+assert "film_record" in tool("film_build", film="tallytake")["content"][0]["text"]
+took = tool("film_record", film="tallytake")
+assert not took["isError"] and "60 frames, 720 x 840" in took["content"][0]["text"], took
 server.stdin.close()
 assert server.wait(10) == 0
 print("filmmcp: as it should be --", app)

@@ -13,13 +13,13 @@
 
 import std/[math, os, random, strutils]
 import retroui, studio
-import retroui/[imaging, mobile, mapview, view3d, charts, planning, dashboard]
+import retroui/[imaging, mobile, charts, dashboard]
 from retroui/photo import resample
 
 const
   Source = staticRead("film.nim")
   Lines = Source.count('\n') + staticRead("studio.nim").count('\n')
-  TinyKB = 980                    # `retrokit tiny examples/hello.nim --looks:classic`, measured
+  TinyKB = 998                    # `retrokit tiny examples/hello.nim --looks:classic`, measured
   Shots = currentSourcePath().parentDir / "shots"
 
   Teal = color(0, 128, 128)       # the desktop of 1992
@@ -30,9 +30,9 @@ const
   Ink = color(15, 17, 22)
   White = color(255, 255, 255)
 
-type Part = enum code, looks, schemes, rows, charts21, maps, board, apps, everywhere, floppy, reveal, finish
+type Part = enum code, looks, schemes, rows, charts21, real, qaws, daftar, jamra, ramsa, playing, everywhere, floppy, reveal, finish
 
-const Beats: array[Part, int] = [24, 24, 8, 4, 4, 4, 4, 12, 16, 12, 12, 12]
+const Beats: array[Part, int] = [24, 24, 8, 4, 4, 4, 12, 12, 12, 12, 12, 16, 12, 12, 12]
 
 proc startOf(s: Part): int =
   for k in Part:
@@ -503,166 +503,151 @@ proc chartsScene(f: int): Bitmap =
       rise(60, 335, "of chart.", 190, Ink, ff, 5)
     else: rise(90, 820, "21 kinds of chart.", 150, Ink, ff, 2))
 
-var
-  world = MapState()
-  bars: Scene3
-  cam: Camera3
+# ---- 5: real apps ---------------------------------------------------------------------------------------
 
-proc mapsScene(f: int): Bitmap =
-  let ff = float(f)
-  if bars.meshes.len == 0:
-    var v: seq[seq[float]]
-    for r in 0 .. 3:
-      var q: seq[float]
-      for c in 0 .. 5: q.add 14 + 60 * abs(sin(float(r) * 0.9 + float(c) * 0.62)) + 5 * float(c)
-      v.add q
-    bars = bars3d(v, colors = [Teal, Sun, Ember, color(90, 120, 235)])
-    cam = camera3(yaw = 20, pitch = 24)
-    fitView(bars, cam)
-    cam.distance = cam.distance * shape(0.86, 0.76)
-  let b = Ink
-  cam.yaw = float32(8 + ff * 1.35)
-  let mapAt = shape(rect(0, 0, 1020, 800), rect(0, 370, 1080, 620))
-  let barsAt = shape(rect(1020, 0, 900, 800), rect(0, 1180, 1080, 620))
-  let spin = render3d(bars, cam, barsAt.w, barsAt.h, b)
-  world.zoom = lerp(1.0, 2.3, inOut(span(ff, 4, 60)))
-  world.lat = lerp(18, 24, inOut(span(ff, 4, 60)))
-  world.lon = lerp(10, 50, inOut(span(ff, 4, 60)))
-  world.lowColor = color(28, 74, 84)
-  world.highColor = color(70, 214, 200)
-  let map = pass(mapAt.w, mapAt.h, lookHarmony, HarmonyDark, 150, proc () =
-    fill(rect(0, 0, mapAt.w, mapAt.h), b)
-    pushFrame(rect(0, 0, mapAt.w, mapAt.h))
-    mapView(world, mapAt.h, [("OM", 96.0), ("AE", 70.0), ("SA", 58.0), ("IN", 64.0), ("GB", 40.0), ("DE", 52.0), ("TR", 44.0),
-                         ("EG", 36.0), ("FR", 34.0), ("IT", 30.0), ("CN", 50.0), ("US", 46.0), ("ZA", 24.0)],
-            [MapMarker(lat: 24.35, lon: 56.75, label: "Sohar", size: 6, color: Sun)],
-            [MapRoute(fromLat: 24.35, fromLon: 56.75, toLat: 51.5, toLon: -0.1, color: Sun, width: 2),
-             MapRoute(fromLat: 24.35, fromLon: 56.75, toLat: 19.1, toLon: 72.9, color: Sun, width: 2),
-             MapRoute(fromLat: 24.35, fromLon: 56.75, toLat: 41.0, toLon: 29.0, color: Sun, width: 2)],
-            legend = false, countryLabels = false)
-    discard popFrame())
+type
+  Shot = object
+    until: int                      # the scene's frame it is cut at
+    pic: proc (f: int): Bitmap      # what is filmed, by the scene's frame
+    a, b: View                      # where the camera is as the shot starts, and as it ends
+    at, focus: (float, float)
+    depth, fog, radius, bezel: float
+  Product = object
+    icon, name, arabic, line, more: string
+    ground, ink, accent: Color
+
+const
+  Takes = currentSourcePath().parentDir / "takes"
+  Qaws = Product(icon: "qaws", name: "Qaws", arabic: "قوس", line: "A calm browser.", more: "Tabs, spaces, split view. Android.",
+                 ground: color(250, 236, 222), ink: color(62, 34, 20), accent: color(160, 68, 20))
+  Daftar = Product(icon: "daftar", name: "Daftar", arabic: "دفتر", line: "A paper notebook.", more: "15 pens, in 7.5 MB. Android.",
+                   ground: color(232, 225, 213), ink: color(44, 34, 58), accent: color(178, 70, 46))
+  Jamra = Product(icon: "jamra", name: "Jamra", arabic: "جمرة", line: "A Hacker News reader.", more: "Desktops, Android and the web.",
+                  ground: color(243, 241, 237), ink: color(38, 28, 24), accent: color(196, 82, 28))
+  Ramsa = Product(icon: "ramsa", name: "Ramsa TV", arabic: "رمسة", line: "Your own channels.", more: "Live TV, films and series. Android.",
+                  ground: color(14, 9, 11), ink: color(255, 255, 255), accent: color(240, 46, 76))
+  Playing = Product(icon: "playing", name: "Now Playing", arabic: "", line: "Any app's music.", more: "It floats over the others. Android.",
+                    ground: color(0, 0, 0), ink: color(255, 255, 255), accent: color(255, 134, 122))
+
+proc still(name: string): Bitmap = picture(Shots / "apps" / name & (if name.startsWith("icon"): ".png" else: ".webp"))
+proc take(name: string; f: int): Bitmap = footage(Takes / name & ".mp4", f)
+
+proc nameIt(p: Product; f: float) =
+  ## The app's name and what it is, where the camera leaves room: at the left, at the top of the tall film.
+  let c = p.ground
+  let (x, y) = shape((90, 300), (60, 150))
+  let side = shape(128, 150)
+  let big = shape((if p.name.len > 8: 104.0 else: 150.0), (if p.name.len > 8: 150.0 else: 190.0))
+  # (the ground comes up under the words, a strip at a time)
+  let full = shape(float(x + max(widthOf(p.name, big), widthOf(p.line, 62))) - 130, 730.0)
+  for i in 0 ..< max(W, H) div 10:
+    let a = 1 - inOut(clamp((float(i) * 10 - full) / shape(460.0, 230.0), 0.0, 1.0))
+    if a < 0.01: break
+    let k = fade(c, a)
+    if tall: fill(rect(0, i * 10, W, 10), k) else: fill(rect(i * 10, 0, 10, H), k)
+  let u = springy(f / Fps * 1.9, 0.25)
+  let b = still("icon-" & p.icon)
+  drawBitmapTurned(b, float(x + side div 2), float(y + side div 2), float(side) * u, float(side) * u)
+  rise(x, y + side + 22, p.name, big, p.ink, f, 3)
+  if p.arabic.len > 0: rise(x + side + 30, y + shape(6, 6), p.arabic, shape(88.0, 106.0), p.accent, f, 7)
+  let under = y + side + 22 + int(big * 1.3)
+  rise(x + 4, under, p.line, shape(62.0, 78.0), p.ink, f, 9)
+  rise(x + 4, under + shape(84, 104), p.more, shape(36.0, 46.0), mixColor(p.ground, p.ink, 0.68), f, 13, bold = false)
+
+proc shots(p: Product; list: seq[Shot]; f: int): Bitmap =
+  var k = 0
+  while k < list.high and f >= list[k].until: inc k
+  let s = list[k]
+  let began = if k == 0: 0 else: list[k - 1].until
+  let t = float(f - began) / float(s.until - began)
+  let page = shoot(s.pic(f), lerp(s.a, s.b, t), p.ground, at = s.at, focus = s.focus, depth = s.depth, fog = s.fog, radius = s.radius,
+                   bezel = s.bezel, shadow = (if p.ground.r < 40: 0.0 else: 0.3))
   sheet(proc () =
-    fill(rect(0, 0, W, H), b)
-    drawBitmap(mapAt, map)
-    drawBitmap(barsAt, spin)
-    rise(shape(90, 60), shape(820, 140), "Maps.", shape(150.0, 180.0), White, ff, 2)
-    rise(shape(1040, 60), shape(820, 1010), "3D.", shape(150.0, 180.0), White, ff, 2 + Beat))
+    drawBitmap(rect(0, 0, W, H), page)
+    veil(p.ground, 1 - outCubic(span(float(f - began), -1, 11)))      # (a cut lands on the ground and comes up out of it)
+    nameIt(p, float(f)))
 
-var
-  lanes = @[KanbanLane(title: "To do", cards: @[KanbanCard(title: "Room 214", detail: "Extra bed", tag: Sun),
-                                                KanbanCard(title: "Pool lights", detail: "Engineering", tag: Ember)]),
-            KanbanLane(title: "Doing", cards: @[KanbanCard(title: "Breakfast menu", detail: "Kitchen", tag: Teal)]),
-            KanbanLane(title: "Done", cards: @[KanbanCard(title: "Night audit", detail: "Front office", tag: Teal)])]
-  lanePos: KanbanPos = (0, -1)
+proc across(a, b: Bitmap; t: float): Bitmap =
+  ## `b` over `a`, from its right edge: the same page in Arabic, the whole window the other way round.
+  if t <= 0: return a
+  if t >= 1: return b
+  result = newBitmap(a.w, a.h)
+  let x = a.w - int(float(a.w) * t)
+  for y in 0 ..< a.h:
+    if x > 0: copyMem(addr result.px[y * a.w], addr a.px[y * a.w], x * 4)
+    if x < a.w: copyMem(addr result.px[y * a.w + x], addr b.px[y * a.w + x], (a.w - x) * 4)
+  result.opaque = true
 
-proc boardScene(f: int): Bitmap =
+proc near(x, y, wide, high: float; turn = -20.0; tilt = 44.0): View =
+  ## A close view: how close, in the wide film and in the tall one.
+  view(x, y, shape(wide, high), tilt, turn)
+
+proc rest(wide, high: float): View = view(0.5, 0.5, shape(wide, high))
+  ## The whole of it, flat: how each app is left.
+
+const
+  Beside = (0.68, 0.52)               # where the camera's point is, clear of the words
+  Under = (0.5, 0.66)
+
+proc realScene(f: int): Bitmap =
   let ff = float(f)
-  if tall and f == 0: lanes.delete(1)          # (two lanes that can be read, not three that cannot)
-  let PW = shape(1160, 980)
-  let PH = shape(700, 920)
-  let PX = shape(700, 50)
-  let PY = shape(190, 700)
-  let t = inOut(span(ff, 14, 38))
-  let mx = lerp(200, shape(960.0, 760.0), t)
-  let my = lerp(170, shape(290.0, 340.0), t) - 40 * sin(PI * t)
-  if f in 0 .. 44: send(MouseMoveEvent, int(mx), int(my))
-  if f == 9: send(MouseDownEvent, int(mx), int(my))
-  if f == 41: send(MouseUpEvent, int(mx), int(my))
-  let pic = filmWindow("board", "Today", PW, PH, lookClassic, Classic, shape(160, 200), proc () = kanbanBoard(lanes, lanePos))
   sheet(proc () =
-    fill(rect(0, 0, W, H), Ember)
-    fill(rect(PX + 14, PY + 14, PW, PH), fade(color(0, 0, 0), 0.25))
-    drawBitmap(rect(PX, PY, PW, PH), pic)
-    rise(shape(90, 60), shape(330, 150), "Drag", shape(172.0, 230.0), White, ff, 1)
-    rise(shape(90, 60), shape(516, 380), "a card.", shape(150.0, 230.0), White, ff, 4)
-    let far = 1 - outCubic(span(ff, -4, 8))
-    pointer(float(PX) + mx + 300 * far, float(PY) + my + 400 * far, f in 9 .. 40))
+    fill(rect(0, 0, W, H), Ink)
+    for i, n in ["qaws", "daftar", "jamra", "ramsa", "playing"]:
+      let u = springy((ff - 10 - float(i) * 4) / Fps * 1.9, 0.3)
+      if u > 0:
+        let (x, y, d) = shape((1180.0 + float(i mod 3) * 250, 400.0 + float(i div 3) * 260, 200.0),
+                              (215.0 + float(i mod 3) * 320, 1130.0 + float(i div 3) * 330, 250.0))
+        drawBitmapTurned(still("icon-" & n), x, y, d * u, d * u)
+    rise(shape(90, 60), shape(300, 420), "Real apps.", shape(168.0, 200.0), White, ff, 1)
+    rise(shape(90, 60), shape(490, 660), "Made with it.", shape(118.0, 140.0), Sun, ff, 8))
 
-# ---- 5: whole apps ------------------------------------------------------------------------------------
+proc qawsScene(f: int): Bitmap =
+  let at = shape(Beside, Under)
+  shots(Qaws, @[
+    Shot(until: 66, pic: proc (f: int): Bitmap = still("qaws-page"), at: at, focus: (0.14, 0.53), depth: 30, fog: 0.5, radius: 34,
+         a: near(0.20, 0.44, 1.75, 2.7), b: near(0.23, 0.50, 1.95, 3.0)),
+    Shot(until: 120, pic: proc (f: int): Bitmap = still("qaws-split"), at: at, focus: (0.62, 0.34), depth: 30, fog: 0.5, radius: 34,
+         a: near(0.56, 0.36, 1.5, 2.3, 18), b: near(0.66, 0.40, 1.65, 2.5, 18)),
+    Shot(until: 180, pic: (proc (f: int): Bitmap =
+           across(still(shape("qaws-page", "qaws-phone")), still(shape("qaws-arabic", "qaws-phone-arabic")), inOut(span(float(f), 138, 154)))),
+         at: shape((0.715, 0.5), (0.5, 0.67)), radius: shape(34.0, 70.0), bezel: shape(34.0, 26.0), a: rest(0.60, 0.56), b: rest(0.58, 0.545))], f)
 
-type Shot = object
-  levels: seq[Bitmap]             # the picture, and smaller ones for further away
-  x, y, w, h: float               # on the wall
+proc daftarScene(f: int): Bitmap =
+  shots(Daftar, @[
+    Shot(until: 74, pic: proc (f: int): Bitmap = take("notebook", f), at: shape((0.70, 0.52), (0.5, 0.74)),
+         a: view(0.5, 0.5, shape(1.35, 2.0)), b: view(shape(0.66, 0.75), shape(0.5, 0.46), shape(1.2, 2.06))),
+    Shot(until: 122, pic: proc (f: int): Bitmap = take("notebook", f), at: shape(Beside, Under), focus: (0.66, 0.33), depth: 26, fog: 0.4,
+         a: near(0.70, 0.34, 1.7, 2.3, -14), b: near(0.72, 0.37, 1.85, 2.5, -14)),
+    Shot(until: 180, pic: proc (f: int): Bitmap = still("daftar-pens"), at: shape((0.715, 0.5), (0.5, 0.66)), radius: 24, bezel: 24,
+         a: rest(0.63, 0.9), b: rest(0.61, 0.87))], f)
 
-var wall: seq[Shot]
+proc jamraScene(f: int): Bitmap =
+  let at = shape(Beside, Under)
+  shots(Jamra, @[
+    Shot(until: 62, pic: proc (f: int): Bitmap = take("jamra", f), at: at, focus: (0.24, 0.20), depth: 28, fog: 0.5, radius: 34,
+         a: near(0.30, 0.22, 1.7, 2.7), b: near(0.34, 0.26, 1.85, 2.95)),
+    Shot(until: 122, pic: proc (f: int): Bitmap = take("jamra", f), at: at, focus: (0.60, 0.44), depth: 28, fog: 0.5, radius: 34,
+         a: near(0.62, 0.42, 1.6, 2.5, 16), b: near(0.66, 0.46, 1.75, 2.7, 16)),
+    Shot(until: 180, pic: proc (f: int): Bitmap = take("jamra", f), at: shape((0.715, 0.5), (0.5, 0.64)), radius: 34, bezel: 34,
+         a: rest(0.60, 0.9), b: rest(0.58, 0.87))], f)
 
-proc hang(file: string; x, y, w: float; radius = 0.0) =
-  var b = loadPicture(Shots / file)
-  doAssert b != nil, "no picture " & Shots / file
-  b = rounded(b, radius * float(b.w) / w)
-  var s = Shot(x: x, y: y, w: w, h: w * float(b.h) / float(b.w))
-  s.levels.add b
-  while s.levels[^1].w > 260:
-    let q = s.levels[^1]
-    let h = newBitmap(q.w div 2, q.h div 2)
-    h.px = resample(q.px, q.w, q.h, h.w, h.h)
-    changed(h)
-    s.levels.add h
-  wall.add s
+proc ramsaScene(f: int): Bitmap =
+  let at = shape(Beside, Under)
+  shots(Ramsa, @[
+    Shot(until: 74, pic: proc (f: int): Bitmap = still("ramsa-films"), at: at, focus: (0.50, 0.36), depth: 32, fog: 0.6, radius: 34,
+         a: near(0.44, 0.40, 1.65, 2.6), b: near(0.60, 0.46, 1.65, 2.6)),
+    Shot(until: 120, pic: proc (f: int): Bitmap = still("ramsa-home"), at: at, focus: (0.44, 0.42), depth: 32, fog: 0.6, radius: 34,
+         a: near(0.46, 0.36, 1.7, 2.7, 16), b: near(0.50, 0.42, 1.85, 2.9, 16)),
+    Shot(until: 180, pic: proc (f: int): Bitmap = still(shape("ramsa-home", "ramsa-phone")), at: shape((0.715, 0.5), (0.5, 0.67)),
+         radius: shape(34.0, 70.0), bezel: shape(34.0, 26.0), a: rest(0.60, 0.56), b: rest(0.58, 0.545))], f)
 
-proc hangAll() =
-  if wall.len > 0: return
-  hang("photo.png", 0, 0, 1500)
-  hang("bmi.png", 1580, 0, 1180, 26)
-  hang("files.png", 2840, 0, 1400)
-  hang("dhakira.png", 4320, -120, 560, 60)
-  hang("hrbook.png", -240, 1040, 1420)
-  hang("dial.png", 1260, 960, 1320, 30)
-  hang("mail.png", 2660, 1010, 1540)
-  hang("dialphone.png", 4300, 1160, 560, 60)
-  hang("starcatch.png", 200, 2040, 1300)
-  hang("bmi_d.png", 1580, 1920, 1180, 26)
-  hang("board.png", 2840, 2060, 1500)
-
-proc appsScene(f: int): Bitmap =
-  hangAll()
-  let ff = float(f)
-  let t = inOut(span(ff, -36, 236))
-  let turn = degToRad(lerp(-17, -9, t))
-  let lean = degToRad(shape(lerp(46, 30, t), lerp(40, 24, t)))
-  let dist = shape(lerp(1750, 2350, t), lerp(2050, 2300, t))
-  let cx = shape(lerp(860, 3050, t), lerp(900, 3300, t))
-  let cy = shape(lerp(1000, 1120, t), lerp(1700, 1900, t))
-  let lens = shape(1500.0, 1450.0)
-  proc put(x, y: float): (float, float) =
-    let dx = x - cx
-    let dy = y - cy
-    let px = dx * cos(turn) - dy * sin(turn)
-    let py = dx * sin(turn) + dy * cos(turn)
-    let z = dist - py * sin(lean)
-    (W / 2 + px * lens / max(120.0, z), H / 2 + py * cos(lean) * lens / max(120.0, z))
-  sheet(proc () =
-    fill(rect(0, 0, W, H), Teal)
-    for s in wall:
-      const N = 14
-      var pos: seq[(float, float)]
-      var x0, y0 = 1e9
-      var x1, y1 = -1e9
-      for j in 0 .. N:
-        for i in 0 .. N:
-          let p = put(s.x + s.w * float(i) / N, s.y + s.h * float(j) / N)
-          pos.add p
-          x0 = min(x0, p[0])
-          x1 = max(x1, p[0])
-          y0 = min(y0, p[1])
-          y1 = max(y1, p[1])
-      if x1 < 0 or y1 < 0 or x0 > float(W) or y0 > float(H): continue
-      var sh: seq[(float, float)]
-      for (a, b) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]: sh.add put(s.x + s.w * a + 26, s.y + s.h * b + 30)
-      polygon(sh, fade(color(0, 0, 0), 0.3))
-      var lv = 0
-      let across = hypot(pos[N][0] - pos[0][0], pos[N][1] - pos[0][1])
-      while lv < s.levels.high and float(s.levels[lv + 1].w) > across * 0.95: inc lv
-      drawBitmapMesh(s.levels[lv], N, N, pos)
-    let on = outExpo(span(ff, 26, 44))
-    let hh = int(shape(230.0, 560.0) * on)
-    fill(rect(0, H - hh, W, hh), Navy)
-    let y = H - shape(200, 510)
-    rise(shape(90, 60), y, "Whole apps.", shape(150.0, 166.0), White, ff, 30)
-    let lx = shape(1040, 66)
-    let ly = y + shape(24, 218)
-    rise(lx, ly, "Retro Atelier, Retro Files, Retro Mail,", shape(38.0, 46.0), White, ff, 38, bold = false)
-    rise(lx, ly + shape(54, 62), "HR Book, Dial, BMI Studio, Dhakira.", shape(38.0, 46.0), White, ff, 41, bold = false))
+proc playingScene(f: int): Bitmap =
+  shots(Playing, @[
+    Shot(until: 104, pic: proc (f: int): Bitmap = take("playing-record", f + 10), at: shape((0.70, 0.5), (0.5, 0.66)), focus: (0.3, 0.5),
+         depth: 16, a: view(0.24, 0.5, shape(1.25, 1.9), 40, -18), b: view(0.54, 0.5, shape(0.86, 1.3), 40, -18)),
+    Shot(until: 180, pic: proc (f: int): Bitmap = take("playing-card", f - 74), at: shape((0.72, 0.5), (0.5, 0.72)),
+         a: view(0.5, 0.5, shape(0.90, 0.76)), b: view(0.5, 0.5, shape(0.94, 0.79)))], f)
 
 # ---- 6: one file, every system ---------------------------------------------------------------------------
 
@@ -866,8 +851,9 @@ proc revealScene(f: int): Bitmap =
     PW = W div 2 + 50
     PH = H div 2 + shape(160, 170)
   let atLine = [("proc codeScene", 0), ("proc looksScene", 1), ("proc schemesScene", 2), ("proc rowsScene", 3),
-                ("proc chartsScene", 4), ("proc mapsScene", 5), ("proc boardScene", 6), ("proc appsScene", 7),
-                ("proc everywhereScene", 8), ("proc floppyScene", 9)]
+                ("proc chartsScene", 4), ("proc realScene", 5), ("proc qawsScene", 6), ("proc daftarScene", 7),
+                ("proc jamraScene", 8), ("proc ramsaScene", 9), ("proc playingScene", 10), ("proc everywhereScene", 11),
+                ("proc floppyScene", 12)]
   var sc = 0
   for s in code .. floppy:
     if shown >= startOf(s): sc = ord(s)
@@ -906,18 +892,17 @@ proc revealScene(f: int): Bitmap =
       let cy = lerp(H / 2, float(PY) + my, t)
       drawBitmapTurned(player, cx + (PW / 2 - mx) * k, cy + (PH / 2 - my) * k, float(PW) * k, float(PH) * k)
     let lines = insertSep($Lines, ',') & " lines of Nim, music included. No video editor."
-    # (`./film time` on two cores at 2.1 GHz, no graphics card: 31 to 46 s for the 68 it lasts)
     let made = insertSep($Total, ',') & " frames, drawn on two CPU cores"
     if tall:
       rise(60, 1280, "This film is", 150, White, ff, 48)
       rise(60, 1435, "a retroui app.", 150, White, ff, 51)
       rise(64, 1645, lines, 41, White, ff, 56, bold = false)
       rise(64, 1700, made, 41, White, ff, 60, bold = false)
-      rise(64, 1755, "faster than they play.", 41, White, ff, 63, bold = false)
+      rise(64, 1755, "No graphics card.", 41, White, ff, 63, bold = false)
     else:
       rise(60, 800, "This film is a retroui app.", 74, White, ff, 48)
       rise(64, 906, lines, 35, White, ff, 56, bold = false)
-      rise(64, 954, made & ", faster than they play.", 35, White, ff, 60, bold = false))
+      rise(64, 954, made & ". No graphics card.", 35, White, ff, 60, bold = false))
 
 # ---- 9: the end --------------------------------------------------------------------------------------------
 
@@ -968,6 +953,10 @@ proc soundtrack(): string =
                elif b < bar(schemes): [tSquare, tTri, tSine, tSaw, tBell, tGlass][b - bar(looks)]
                elif b in bar(floppy) .. bar(floppy) + 2: tPulse
                elif b >= bar(reveal) and b < bar(finish): tPulse
+               elif b in bar(daftar) ..< bar(jamra): tGlass
+               elif b in bar(jamra) ..< bar(ramsa): tTri
+               elif b in bar(ramsa) ..< bar(playing): tSaw
+               elif b in bar(playing) ..< bar(everywhere): tSquare
                else: tBell
     if not last and b != bar(floppy):
       const Walk = [0, 2, 4, 3, 1, 3, 4, 2]
@@ -989,7 +978,7 @@ proc soundtrack(): string =
         play(t + float(i) * 0.25, 0.2, float(ch[i mod 5] + 24), 0.05 + 0.003 * float(i + 16 * (b - bar(schemes))), tSquare,
              cut = 3000 + 180 * float(i + 16 * (b - bar(schemes))), decay = 0.09, pan = sin(float(i)) * 0.6, room = 0.4)
     # -- the chord under it
-    let soft = b < bar(looks) or b in bar(apps) ..< bar(everywhere) or b in bar(reveal) ..< bar(finish)
+    let soft = b < bar(looks) or b in bar(qaws) ..< bar(jamra) or b in bar(reveal) ..< bar(finish)
     if b >= 2 and b != bar(floppy):
       for k, m in ch:
         let mm = float(if m < 60: m + 12 else: m)
@@ -998,7 +987,7 @@ proc soundtrack(): string =
                attack = (if last: 0.01 else: 0.25), decay = (if last: 1.8 else: 6.0), sustain = (if last: 0.0 else: 0.7), release = 0.35,
                pan = side * 0.7, detune = side * 0.07, room = 0.5)
     # -- the tune, where the drums are
-    if b in bar(looks) ..< bar(schemes) or b in bar(rows) ..< bar(apps) or b in bar(everywhere) ..< bar(floppy) or
+    if b in bar(looks) ..< bar(schemes) or b in bar(rows) ..< bar(qaws) or b in bar(jamra) ..< bar(floppy) or
        b in bar(floppy) + 1 ..< bar(reveal) or b in bar(finish) ..< bars - 1:
       const Tune = [[(0.0, 81), (0.75, 78), (1.5, 76), (2.0, 78)], [(0.0, 78), (0.75, 76), (1.5, 74), (2.0, 73)],
                     [(0.0, 74), (0.75, 76), (1.5, 78), (2.0, 81)], [(0.0, 79), (0.75, 78), (1.5, 76), (2.5, 76)]]
@@ -1018,7 +1007,7 @@ proc soundtrack(): string =
         play(t + st, 0.42, m, 0.085, tSine, attack = 0.004, decay = 0.4, sustain = 0.3, room = 0.0)
         play(t + st, 0.36, m + 12, 0.15, tSaw, cut = 1900, cutTo = 420, decay = 0.18, room = 0.02)
     # -- the drums
-    let groove = b in bar(looks) ..< bar(schemes) or b in bar(rows) ..< bar(apps) or b in bar(everywhere) ..< bar(floppy) or
+    let groove = b in bar(looks) ..< bar(schemes) or b in bar(rows) ..< bar(qaws) or b in bar(jamra) ..< bar(floppy) or
                  b in bar(floppy) + 1 ..< bar(reveal) or b in bar(finish) ..< bars - 1
     for i in 0 .. 3:
       let at = sec(b * Bar + i * Beat)
@@ -1056,12 +1045,21 @@ proc soundtrack(): string =
     click(startOf(looks) + k * Bar + 2 * Beat, 0.4)
   noise(sec(startOf(looks)) - 1.0, 1.0, 0.2, 500, 1500, 3000, 12000, attack = 0.95, decay = 0.05, room = 0.3)
   noise(sec(startOf(rows)) - 1.9, 1.9, 0.22, 500, 1500, 3000, 13000, attack = 1.8, decay = 0.05, room = 0.3)
-  for s in [charts21, maps, board, apps]: whoosh(startOf(s), 0.2, 0.3)
+  for s in [charts21, real]: whoosh(startOf(s), 0.2, 0.3)
+  # -- the apps: one sound for each thing that is done in them, none for a cut
+  for i in 0 .. 4: cue(sec(startOf(real) + 12 + i * 4), cPop, pan = float(i - 2) * 0.2)
+  cue(sec(startOf(qaws) + 146), cSlide, 1.3)
+  cues(startOf(daftar), [click(22, ""), click(92, "")])
+  cue(sec(startOf(daftar) + 36), cPage, 1.3)
+  cue(sec(startOf(daftar) + 96), cDone, 0.8)
+  cues(startOf(jamra), [click(30, ""), turn(78, "", 6, 6), click(135, "")])
+  cue(sec(startOf(jamra) + 34), cOpen)
+  cue(sec(startOf(jamra) + 139), cDone, 0.8)
+  for f in [65, 149]:
+    cues(startOf(playing), [click(f, "")])
+    cue(sec(startOf(playing) + f + 4), cSlide)
   for f in 0 .. 47:
     if f mod 2 == 0: noise(sec(startOf(rows) + 6 + f), 0.02, 0.06 + 0.10 * float(f) / 47, 2600, 9000, decay = 0.004, seed = f, pan = 0.3)
-  click(startOf(board) + 9)
-  click(startOf(board) + 41)
-  chime(startOf(board) + 42, [81, 86], 0.10, 0.15)
   for k in 0 .. 5: chime(startOf(everywhere) + k * 2 * Beat, [[74, 78, 81, 83, 86, 90][k]], 0.13, tone = tGlass)
   whoosh(startOf(everywhere) + 12 * Beat, 0.24)
   for i in 0 .. 4:
@@ -1088,7 +1086,8 @@ proc soundtrack(): string =
 proc part(s: Part): proc (f: int): Bitmap =
   ## The scene's frames, one in eight of them kept for the player at the end.
   let draw = [code: codeScene, looks: looksScene, schemes: schemesScene, rows: rowsScene, charts21: chartsScene,
-              maps: mapsScene, board: boardScene, apps: appsScene, everywhere: everywhereScene, floppy: floppyScene,
+              real: realScene, qaws: qawsScene, daftar: daftarScene, jamra: jamraScene, ramsa: ramsaScene,
+              playing: playingScene, everywhere: everywhereScene, floppy: floppyScene,
               reveal: revealScene, finish: finishScene][s]
   result = proc (f: int): Bitmap =
     result = draw(f)

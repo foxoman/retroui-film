@@ -29,9 +29,9 @@ nim c -d:release filmmcp.nim
 That gives `filmmcp` (`filmmcp.exe` on Windows). `studio.nim` and the guide are inside it: it puts
 `studio.nim` in your app's folder when it is not there.
 
-The app has to be [easy to film](guide.md#3-make-the-app-easy-to-film): its window's code in a proc,
-its `app` line under `when isMainModule`. The agent does not change your app's files through this
-server; do that first, or let the agent do it with its own tools.
+An app is best [easy to film](guide.md#3-make-the-app-easy-to-film): its window's code in a proc,
+its `app` line under `when isMainModule`. One that is not is filmed from outside, as it runs, with
+`film_record`. The agent does not change your app's files through this server.
 
 ## 2. Tell your agent
 
@@ -99,7 +99,8 @@ What then happens, and how long the first time:
 | reads how a film is made, and your app | `film_guide`, `film_read` | at once |
 | writes `tallyfilm.nim` | `film_write` | you see the code before it is written |
 | builds it, mends what the compiler says | `film_build`, `film_wait` | 2 to 5 minutes the first time, then less |
-| looks at frames, changes the film, looks again | `film_still` | seconds each |
+| looks at all scenes at a glance, then at single frames; changes the film, looks again | `film_still` | seconds each |
+| asks what a viewer would trip over | `film_check` | about as long as the film lasts |
 | makes the films | `film_make`, `film_wait` | about a minute each |
 
 The films are in your app's folder, in `out/`: `tallyfilm.mp4` and `tallyfilm-tall.mp4`. The film's
@@ -109,6 +110,10 @@ for a change: *"the second scene two beats longer, and 'Tick it.' in yellow"*.
 **Look at the film yourself before you show it.** The agent sees single pictures. It does not
 hear the music and does not see the movement.
 
+**A skill for the agent.** [`skills/retroui-film`](../skills/retroui-film/SKILL.md) has what makes a film good, in
+a page: the story, the shots, what to look at. For Claude Code, copy the folder to `.claude/skills/` in your app's
+folder or your home, or `npx skills add foxoman/retroui-film`. Claude's apps take the folder as a zip, under Skills.
+
 ## 4. What it can do
 
 | Tool | Its arguments | Gives |
@@ -117,7 +122,9 @@ hear the music and does not see the movement.
 | `film_read` | `file` (none: the list) | a Nim or Markdown file of the folder |
 | `film_write` | `film`, `code` | writes `FILM.nim`, all of it |
 | `film_build` | `film` | the compiler's errors, or the scenes and the frame each starts at |
-| `film_still` | `film`, `frames` (1 to 8), `tall` | those frames as pictures |
+| `film_still` | `film`, `frames` (1 to 8; none: all scenes at a glance), `tall` | those frames as pictures |
+| `film_check` | `film`, `tall` | words off the page, too small, gone too soon; a scene with no sound |
+| `film_record` | `film` | films a whole app as it runs, unchanged, in an empty home of its own: a recording for `footage` |
 | `film_make` | `film`, `tall`, `scene` | makes the MP4, or one scene of it, and says where it is |
 | `film_wait` | `stop` | the result of what is still being made; `stop: true` ends it |
 
@@ -132,7 +139,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"film_read"
 
 ## 5. The app itself, running, for the agent to try
 
-`filmmcp` films the app; it does not run it. The kit has a second server, for an app that is
+`filmmcp` films the app; it is not for trying it out. The kit has a second server, for an app that is
 running: the agent sees its controls by name, clicks and types in it, and takes pictures of its
 window. Use both when the agent should find out for itself what is worth showing, or which names to
 give the hand. Any app made with the kit has it built in:
@@ -156,12 +163,14 @@ kit's [manual](https://github.com/foxoman/retroui/blob/main/BUILDING.md).
 
 ## 6. What to know about safety
 
-- **A film is a program.** `film_build` and `film_still` compile and run what the agent wrote, with
+- **A film is a program.** `film_build`, `film_still`, `film_check`, `film_make` and `film_record` compile and run what the agent wrote, with
   your rights on your computer. Agents ask before each tool: read the code `film_write` shows you, and
   do not let an agent you do not trust run without asking.
 - It reads only `.nim`, `.nims`, `.nimble` and `.md` files, and only in the folder you gave it. It
   writes only films -- a new file, or one it wrote itself -- `studio.nim` when there is none, and
   `out/`. A file of yours is never written over.
+- A recorded app runs with an empty home folder, `out/home`: your own notes, accounts and settings are not in the
+  picture. It is the app itself all the same, and does what the steps do in it.
 - It uses no network. What it reads goes to your agent, and with it to the service the agent uses.
 
 ## 7. When it goes wrong

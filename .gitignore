@@ -6,7 +6,11 @@ retroui/
 /tally
 *.exe
 *.mp4
+!/takes/*.mp4
 *.wav
 still-*.png
+contact.png
 /filmmcp
 /myfilm
+/takes/build/
+/takes/apps/

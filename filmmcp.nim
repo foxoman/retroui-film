@@ -11,7 +11,7 @@
 ##
 ## Developed by Sultan Al Isaiee @foxoman -- www.foxoman.net -- sultan@foxoman.net
 
-import std/[base64, json, os, osproc, streams, strutils, times]
+import std/[base64, json, os, osproc, streams, strtabs, strutils, times]
 when not defined(windows): import std/posix
 
 const
@@ -70,9 +70,9 @@ proc stop() =
     doing.close()
     doing = nil
 
-proc start(name, exe: string; args: seq[string]; dir: string; done: proc (said: string; code: int): JsonNode): JsonNode =
+proc start(name, exe: string; args: seq[string]; dir: string; done: proc (said: string; code: int): JsonNode; env: StringTableRef = nil): JsonNode =
   if doing != nil: refuse("Still " & what & ". Call film_wait first.")
-  doing = startProcess(exe, dir, args, options = {poUsePath, poStdErrToStdOut})
+  doing = startProcess(exe, dir, args, env, options = {poUsePath, poStdErrToStdOut})
   doing.inputStream.close()
   what = name
   said = ""
@@ -131,18 +131,23 @@ proc build(a: JsonNode): JsonNode =
   createDir(folder / "out")
   var args = @["c", "-d:release", "-d:useMalloc", "-d:retroNoSystemFont", "--hints:off", "--warnings:off", "--colors:off"]
   if getEnv("RETROUI").len > 0: args.add "--path:" & getEnv("RETROUI") / "src"
+  let records = "studio.recording" in readFile(folder / name & ".nim")
   start("building " & name, "nim", args & @["-o:" & program(name), name & ".nim"], folder, proc (said: string; code: int): JsonNode =
     if code != 0:
       let lines = said.splitLines
       return say("It does not build:\n" & lines[0 ..< min(40, lines.len)].join("\n"), true)
+    if records: return say("Built. film_record runs it.")
     start("reading its scenes", program(name), @["plan"], folder / "out", proc (said: string; code: int): JsonNode =
       say((if code == 0: "Built. Its scenes, by the frame each starts at:\n" else: "Built, but it stops:\n") & said, code != 0)))
 
 proc still(a: JsonNode): JsonNode =
   let exe = built(a)
+  # (no frames named: three of each scene, side by side)
   var args = @["still"]
   for n in a{"frames"}.getElems: args.add $n.getInt
-  if args.len notin 2 .. 9: refuse("Name one to eight frames.")
+  let all = args.len == 1
+  if all: args = @["contact", filmName(a) & "-contact.png"]
+  if args.len > 9: refuse("Name one to eight frames, or none.")
   if a{"tall"}.getBool: args.add "--tall"
   let dir = folder / "out"
   start("drawing the frames", exe, args, dir, proc (said: string; code: int): JsonNode =
@@ -152,9 +157,27 @@ proc still(a: JsonNode): JsonNode =
       # (as large as is looked at, not as is filmed)
       let small = dir / f.changeFileExt("jpg")
       let (why, code) = execCmdEx("ffmpeg -y -loglevel error -i " & quoteShell(dir / f) &
-        " -vf scale=1000:1000:force_original_aspect_ratio=decrease:force_divisible_by=2 -q:v 4 " & quoteShell(small))
+        " -vf scale=" & (if all: "1500:2400" else: "1000:1000") & ":force_original_aspect_ratio=decrease:force_divisible_by=2 -q:v 4 " & quoteShell(small))
       if code != 0: return say("ffmpeg: " & why, true)
       result["content"].add %*{"type": "image", "data": encode(readFile(small)), "mimeType": "image/jpeg"})
+
+proc check(a: JsonNode): JsonNode =
+  let exe = built(a)
+  start("checking the film", exe, @["check"] & (if a{"tall"}.getBool: @["--tall"] else: @[]), folder / "out",
+    proc (said: string; code: int): JsonNode = say(said, code != 0))
+
+proc record(a: JsonNode): JsonNode =
+  ## A program that films a whole app as it runs: with a home of its own, so nothing of the person's is in the picture.
+  let exe = built(a)
+  if "studio.recording" notin readFile(folder / filmName(a) & ".nim"): refuse("It films no running app: film_make makes a film.")
+  let home = folder / "out" / "home"
+  removeDir(home)
+  createDir(home)
+  let env = newStringTable(modeStyleInsensitive)
+  for k, v in envPairs(): env[k] = v
+  for k in ["HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "APPDATA", "LOCALAPPDATA"]: env[k] = home
+  start("filming the app", exe, @[], folder / "out", (proc (said: string; code: int): JsonNode =
+    say(said & (if code == 0: "\nIt is in " & folder / "out" & ". In a film: footage(beside\"out/NAME.mp4\", f)." else: ""), code != 0)), env)
 
 proc make(a: JsonNode): JsonNode =
   let exe = built(a)
@@ -187,10 +210,16 @@ let tools = %*[
    "inputSchema": schema(%*{"film": film, "code": {"type": "string", "description": "the whole file"}}, ["film", "code"])},
   {"name": "film_build", "description": "Builds the film: the compiler's errors, or its scenes and the frame each starts at. " &
      "Takes minutes the first time: film_wait until it is done.", "inputSchema": schema(%*{"film": film}, ["film"])},
-  {"name": "film_still", "description": "Pictures of some of the film's frames, 30 to a second. Look at each scene, in the " &
-     "middle of its movement and at rest, wide and tall, before film_make.",
+  {"name": "film_still", "description": "Pictures of some of the film's frames, 30 to a second; with no frames named, one " &
+     "picture with three of each scene. Look at each scene, in the middle of its movement and at rest, wide and tall, before film_make.",
    "inputSchema": schema(%*{"film": film, "tall": tall, "frames": {"type": "array", "items": {"type": "integer"},
-     "description": "one to eight frame numbers, counted from the film's start"}}, ["film", "frames"])},
+     "description": "one to eight frame numbers, counted from the film's start; none: all scenes at a glance"}}, ["film"])},
+  {"name": "film_check", "description": "Draws the whole film and says what a viewer would trip over: words off the page, too " &
+     "small, gone before they are read, a scene with no sound. Takes about as long as the film lasts.",
+   "inputSchema": schema(%*{"film": film, "tall": tall}, ["film"])},
+  {"name": "film_record", "description": "Films a whole app as it runs, with its own `app` line and unchanged, by a program " &
+     "written with film_write that calls studio.recording and includes the app (the guide, step 6), and built with film_build.",
+   "inputSchema": schema(%*{"film": film}, ["film"])},
   {"name": "film_make", "description": "Makes the MP4 with its sound, or one scene of it, and says where it is.",
    "inputSchema": schema(%*{"film": film, "tall": tall, "scene": {"type": "string", "description": "one scene alone"}}, ["film"])},
   {"name": "film_wait", "description": "Waits for the build, the pictures or the film that is being made, up to 45 seconds, " &
@@ -206,6 +235,8 @@ proc call(name: string; a: JsonNode): JsonNode =
     of "film_write": write(a)
     of "film_build": build(a)
     of "film_still": still(a)
+    of "film_check": check(a)
+    of "film_record": record(a)
     of "film_make": make(a)
     of "film_wait":
       if a{"stop"}.getBool:
@@ -222,7 +253,7 @@ proc answer(msg: JsonNode): JsonNode =
   case msg{"method"}.getStr
   of "initialize":
     result["result"] = %*{"protocolVersion": McpVersion, "capabilities": {"tools": {}},
-      "serverInfo": {"name": "retroui-film", "version": "1.1"},
+      "serverInfo": {"name": "retroui-film", "version": "1.2"},
       "instructions": "Makes a film of the Retro Nim UI app in " & folder & ". Start with film_guide, then film_read the app."}
   of "ping": result["result"] = newJObject()
   of "tools/list": result["result"] = %*{"tools": tools}

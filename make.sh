@@ -14,7 +14,8 @@ cd "$(dirname "$0")"
 if [ "${1:-}" = gif ]; then
   # (a glimpse of each scene, ten frames a second)
   parts=""
-  for p in 120-170 268-318 385-425 470-500 655-695 726-800 855-888 1028-1064 1095-1150 1290-1370 1555-1600 1885-1950; do
+  for p in 130-165 272-312 385-415 475-500 660-690 735-795 985-1018 1050-1085 1168-1196 1222-1262 1328-1352 1400-1440 1520-1545 \
+           1580-1612 1700-1725 1770-1800 1880-1912 1960-2020 2222-2262 2560-2610; do
     parts="$parts+between(n,${p%-*},${p#*-})"
   done
   for f in "film 560" "film-tall 250"; do
@@ -45,11 +46,11 @@ build starter
 out/film make out/retroui-film.mp4
 out/film make out/retroui-film-tall.mp4 --tall
 out/starter make out/starter.mp4
-ffmpeg -y -loglevel error -i out/retroui-film.mp4 -vf scale=1280:-2 -c:v libx264 -preset slow -crf 21 -maxrate 950k \
-  -bufsize 1900k -pix_fmt yuv420p -c:a aac -b:a 112k -movflags +faststart out/retroui-film-small.mp4
+ffmpeg -y -loglevel error -i out/retroui-film.mp4 -vf scale=1280:-2 -c:v libx264 -preset slow -crf 23 -maxrate 700k \
+  -bufsize 1400k -pix_fmt yuv420p -c:a aac -b:a 96k -movflags +faststart out/retroui-film-small.mp4
 
-check out/retroui-film.mp4 1920 1080 2040
-check out/retroui-film-tall.mp4 1080 1920 2040
-check out/starter.mp4 1920 1080 630
+check out/retroui-film.mp4 1920 1080 2700
+check out/retroui-film-tall.mp4 1080 1920 2700
+check out/starter.mp4 1920 1080 750
 [ "$(wc -c < out/retroui-film-small.mp4)" -lt 10000000 ] || { echo "the small film is over 10 MB" >&2; exit 1; }
 ls -l out/*.mp4

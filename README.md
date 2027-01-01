@@ -2,10 +2,12 @@
 
 A film about [Retro Nim UI](https://github.com/foxoman/retroui) that is itself a Retro Nim UI app:
 the windows in it are real windows, the pointer really clicks them, the music is worked out in Nim.
-No video editor. **The same studio makes a film for your app**: [how](#a-film-for-your-own-app).
+Five real apps made with the kit are in it: [Qaws](https://github.com/foxoman/qaws), [Daftar](https://github.com/foxoman/daftar),
+[Jamra](https://github.com/foxoman/Jamra), [Ramsa TV](https://github.com/foxoman/ramsa) and
+[Now Playing](https://github.com/foxoman/nowplaying). No video editor. **The same studio makes a film for your app**: [how](#a-film-for-your-own-app).
 
 <p align="center">
-  <a href="https://github.com/foxoman/retroui-film/releases/latest/download/retroui-film.mp4"><img src="docs/film.gif" width="560" alt="The film, wide: code being typed becomes a window, six looks, 43 color schemes, a grid of 100,000 rows, whole apps, a floppy disk"></a>
+  <a href="https://github.com/foxoman/retroui-film/releases/latest/download/retroui-film.mp4"><img src="docs/film.gif" width="560" alt="The film, wide: code being typed becomes a window, six looks, 43 color schemes, a grid of 100,000 rows, five real apps, a floppy disk"></a>
   <a href="https://github.com/foxoman/retroui-film/releases/latest/download/retroui-film-tall.mp4"><img src="docs/film-tall.gif" width="177" alt="The same film made tall, for phones"></a>
 </p>
 
@@ -25,7 +27,7 @@ nimble install retroui
 git clone https://github.com/foxoman/retroui-film && cd retroui-film
 nim c -d:release -d:useMalloc -d:retroNoSystemFont film.nim
 
-./film make film.mp4                # 68 seconds of film, in about a minute
+./film make film.mp4                # 90 seconds of film, in a few minutes
 ./film make film-tall.mp4 --tall    # for phones
 ```
 
@@ -35,11 +37,13 @@ nim c -d:release -d:useMalloc -d:retroNoSystemFont film.nim
 |---|---|
 | `film.nim` | this film: its scenes from first to last, then its sound |
 | `studio.nim` | what any film needs: the window in memory, the hand, type that moves, the synthesizer, ffmpeg |
-| `starter.nim` | a film of 21 seconds to start yours from |
+| `starter.nim` | a film of 25 seconds to start yours from |
 | `tally.nim` | the small app it films |
 | `filmmcp.nim` | the MCP server: an AI agent makes the film |
 | `docs/` | [by hand](docs/guide.md), [with an agent](docs/mcp.md), [in Termux](docs/termux.md) |
-| `shots/` | pictures of whole apps, for the wall in the middle |
+| `takes/` | recordings of real apps, and the script that makes them from the apps' own code |
+| `skills/retroui-film/` | the same for an AI agent, as a skill |
+| `shots/` | the apps' published pictures and icons |
 
 ## Change it
 
@@ -47,8 +51,10 @@ Look at one frame, then one scene, then make the film again:
 
 ```sh
 ./film plan                         # the scenes, and the frame each starts at
-./film still 440 1540 --tall        # those frames as still-0440.png, still-1540.png
+./film still 440 1300 --tall        # those frames as still-0440.png, still-1300.png
 ./film make looks.mp4 looks         # one scene, with its part of the sound
+./film contact                      # contact.png: three frames of each scene, side by side
+./film check                        # words off the page, too small, gone too soon; a scene with no sound
 ```
 
 There are 30 frames in a second and 15 in a beat of the music.
@@ -62,7 +68,8 @@ There are 30 frames in a second and 15 in a beat of the music.
 | colors | `Teal`, `Navy`, `Sun`... at the top, `LookCards` for the looks' scene |
 | where things are | `shape(wide, high)`: the first for the wide film, the second for the tall one |
 | the music | `soundtrack`: `Chords` and `Tune` are a bar each, notes as MIDI numbers |
-| the apps on the wall | `shots/`, and `hangAll`. Any retroui app takes its own picture: `RETRO_SIZE=1900x1240 RETRO_SCALE=170 RETRO_SCRIPT="wait:3" RETRO_SNAPSHOT=app.png ./app` |
+| the apps | `Qaws`, `Daftar`, `Jamra`...: their words and colors; their `Scene` procs: what is filmed, and where the camera is |
+| what is done in an app | the steps in `takes/*.nim`, then `APPS=~/apps RETROUI=~/retroui sh takes/make.sh stories` |
 
 ## A film for your own app
 
@@ -89,7 +96,7 @@ when isMainModule:
 
 ### By hand
 
-`starter.nim` is a whole film in 80 lines. Copy it and `studio.nim` beside your app, import your app where
+`starter.nim` is a whole film in 90 lines. Copy it and `studio.nim` beside your app, import your app where
 it says `tally`, call its frame where `tallyFrame` is, then change the words, the colors and what the hand
 does:
 
@@ -116,13 +123,24 @@ proc inUse(f: int): Bitmap =
 runFilm("Tally", @[scene("use", 20, inUse)])
 ```
 
+**An app too large to call one proc of** is filmed from outside, as it runs, and nothing in it is changed:
+
+```nim
+from studio import nil
+studio.recording("notes.mp4", 2560, 1600, 180, [studio.click(40, "New"), studio.write(60, "Milk")], dense = 2, touch = true)
+include notes
+```
+
+Then `footage(beside"notes.mp4", f)` is its frame `f`, and `shoot` looks at it from close by: tilted, one thing sharp,
+the rest soft. A phone's screen recording works the same way.
+
 [The guide](docs/guide.md) goes from an empty folder to the film on GitHub: words, the app in a window or on
-a phone, clicks and typing, the tall film, the music, every call, and what to do when something goes wrong.
+a phone, clicks and typing, the camera, the tall film, the music, every call, and what to do when something goes wrong.
 
 ### With an AI agent
 
 `filmmcp.nim` is an MCP server. Through it the agent reads your app, writes the film, builds it, looks at its
-frames as pictures, mends them, and makes the MP4:
+frames as pictures, checks it, mends it, and makes the MP4:
 
 ```sh
 nim c -d:release filmmcp.nim
@@ -144,6 +162,9 @@ can also try the running app, and what to know about safety.
 ## License
 
 MIT: use the studio for any film. The names of the systems and tools shown belong to their owners.
+
+The close, tilted shots with one thing in focus are after [showcase-ui](https://github.com/noemuch/skills) by
+Noé Chagué, a skill that films web pages so. None of its code is here.
 
 Developed by **Sultan Al Isaiee [@foxoman](https://github.com/foxoman)** --
 [www.foxoman.net](https://www.foxoman.net)
